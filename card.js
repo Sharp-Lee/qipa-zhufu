@@ -75,6 +75,29 @@ function fit(g, text, w, h, max) {
 }
 function put(g, f, x, y) { g.font = font(f.s); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; f.L.forEach((l, i) => g.fillText(l, x, y + f.s * 0.94 + i * f.s * 1.22)); }
 
+// 直排：标点处换列，从右往左；一列太长就按词均分。返回字号和各列
+const song = (s) => `700 ${s}px Song,"Songti SC","Songti TC","Noto Serif CJK SC",serif`;
+function fitV(text, w, h, max) {
+  const parts = text.replace('《', '︽').replace('》', '︾').split(/[，。；：、！？|]/).map((x) => x.trim()).filter(Boolean);
+  const cut = (cap) => parts.flatMap((part) => {
+    const n = [...part].length, k = Math.ceil(n / cap), cols = [''];
+    if (k === 1) return [part];
+    for (const wd of words(part)) if (cols.at(-1) && [...cols.at(-1) + wd].length > Math.ceil(n / k)) cols.push(wd); else cols[cols.length - 1] += wd;
+    return cols;
+  });
+  const best = (split, min) => {
+    for (let s = max; s >= min; s -= 4) {
+      const cap = Math.floor(h / (s * 1.1)), cols = split ? cut(cap) : parts;
+      if (cols.length * s * 1.42 <= w && cols.every((x) => [...x].length <= cap)) return { s, cols };
+    }
+  };
+  return best(false, 84) ?? best(true, 60) ?? { s: 60, cols: cut(Math.floor(h / 66)) };
+}
+function putV(g, f, right, y) {
+  g.font = song(f.s); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  f.cols.forEach((col, i) => [...col].forEach((ch, j) => g.fillText(ch, right - f.s * (0.5 + i * 1.42), y + f.s * (0.88 + j * 1.1))));
+}
+
 // ---- 花 ----
 const line = (g, w = 11) => { g.lineWidth = w; g.strokeStyle = INK; g.lineJoin = g.lineCap = 'round'; g.stroke(); };
 function petal(g, shape, a, b, w) {
@@ -179,11 +202,11 @@ function flower(g, f, p, t) {
 }
 
 // 点开那一下喷出来的东西：元宝、橘子、星星、花瓣。age 是开花后几秒
-export function burst(g, seed, age) {
-  const r = rng(seed ^ 77);
+export function burst(g, seed, age, old) {
+  const r = rng(seed ^ 77), cx = old ? 700 : 370;
   for (let i = 0; i < 46; i++) {
     const a = -Math.PI / 2 + (r() - 0.5) * 2.3, v = 900 + r() * 1100, kind = i % 4, sp = (r() - 0.5) * 9, s = 0.8 + r() * 0.7;
-    const x = 700 + Math.cos(a) * v * age, y = 1040 + Math.sin(a) * v * age + 1150 * age * age;
+    const x = cx + Math.cos(a) * v * age, y = 1040 + Math.sin(a) * v * age + 1150 * age * age;
     if (y > 1450) continue;
     g.save(); g.translate(x, y); g.rotate(sp * age); g.scale(s, s); g.beginPath();
     if (kind === 0) { g.moveTo(-40, -14); g.quadraticCurveTo(-20, 0, -16, -6); g.quadraticCurveTo(0, -34, 16, -6); g.quadraticCurveTo(20, 0, 40, -14); g.quadraticCurveTo(34, 26, 0, 26); g.quadraticCurveTo(-34, 26, -40, -14); g.fillStyle = '#FFC400'; }
@@ -199,8 +222,18 @@ export function burst(g, seed, age) {
 export function drawCard(g, c, p, t) {
   const f = makeFlower(c.seed), W = 1080, H = 1350, X = 72, w = W - X * 2;
   g.globalAlpha = 1; g.fillStyle = f.bg; g.fillRect(0, 0, W, H);
-  flower(g, f, p, t);
+  const L = c.old ? 0 : -330;   // 直排的卡，花在左下，字从右上来
+  g.save(); g.translate(L, 0); flower(g, f, p, t); g.restore();
   g.fillStyle = INK;
+  if (!c.old) {
+    let right = W - 84;
+    if (c.name) { putV(g, { s: 72, cols: [c.name] }, right, 72); right -= 128; }
+    const v = fitV(c.wait || c.a, right - 84, 690, 230), s = c.wait ? 1 : clamp(p / 0.6);
+    g.save(); g.globalAlpha = s; g.translate(0, lerp(-46, 0, 1 - (1 - s) ** 3)); putV(g, v, right, 72); g.restore();
+    if (c.wait) return;
+    g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.font = song(104); g.fillText('2027', W - 84, 1224); g.font = song(56); g.fillText(c.happy, W - 84, 1294);
+    return;
+  }
   let y = 64;
   if (c.name) { put(g, fit(g, c.name + '：', w, 90, 64), X, y); y += 92; }
   if (c.wait) { put(g, fit(g, c.wait, w, 640, 150), X, y + 14); return; }   // 收花的人还没点
