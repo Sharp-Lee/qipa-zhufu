@@ -1,8 +1,13 @@
-// 一张祝福卡（1080×1620）：上面是字，下面是一朵奇葩。p=0 是睡着的花苞，p=1 花开、字落定。
+// 一张祝福卡（1080×1620）：上面是字，下面是一朵怪花。p=0 是睡着的花苞，p=1 花开、字落定。
+export const NAME = '一花一愿';   // 叫什么名字只改这里：网页、小红书、小站、封面都跟着变
 const INK = '#1B1410';
 export const BGS = ['#FFD21F', '#FF8FB1', '#7ED9A6', '#FF9A4D', '#8FD3F0'];
 const PETALS = [['#E6206A', '#FFFFFF'], ['#1F5FD0', '#FFD21F'], ['#E3291F', '#FFD21F'], ['#D81B60', '#FF9A4D'], ['#E3291F', '#FFFFFF']];
 const FACES = ['#FFFFFF', '#FFF0B8', '#BFF0D0', '#FFE14D', '#FFC9D6'];
+
+// 到了哪几天先打开哪个场合，别的日子打开通用。三个版本都按这张表
+const DAYS = [['元旦', '2026-12-29', '2027-01-04'], ['除夕', '2027-02-02', '2027-02-06'], ['春节', '2027-02-06', '2027-02-20'], ['元宵', '2027-02-20', '2027-02-21']];
+export const today = (now) => (DAYS.find(([, from, to]) => now >= Date.parse(from + 'T00:00:00+08:00') && now < Date.parse(to + 'T00:00:00+08:00')) || ['通用'])[0];
 
 export const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
 export const plain = (s) => s.replaceAll('|', '');
@@ -19,7 +24,7 @@ export function makeFlower(seed) {
 }
 
 // ---- 排字：标点处优先换行，长句按词均分，不留孤字 ----
-const seg = globalThis.Intl?.Segmenter ? new Intl.Segmenter('zh', { granularity: 'word' }) : null;
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('zh', { granularity: 'word' }) : null;
 function words(s) {
   const out = [];
   for (const m of s.matchAll(/2027 年|[\w+.:]+|[^\w+.:]+/g)) {
@@ -78,7 +83,9 @@ function fit(g, text, w, h, max) {
 function put(g, f, x, y) { g.font = font(f.s); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; f.L.forEach((l, i) => g.fillText(l, x, y + f.s * 0.94 + i * f.s * 1.22)); }
 
 // 直排：每列在哪儿断由句库里的 | 写定，这里一刀不切，只算字号。列尾标点不印；句子完了（。；！？）多空半格，列中间的顿号空半格
-const song = (s) => `700 ${s}px Song,"Songti SC","Songti TC","Noto Serif CJK SC",serif`;
+let songName = 'Song';
+export const setSong = (name) => { songName = name; };   // 抖音小站装好字体后会另给一个名字
+export const song = (s) => `700 ${s}px ${songName},"Songti SC","Songti TC","Noto Serif CJK SC",serif`;
 const STEP = 1.1, COL = 1.42, REST = 0.5, MARK = /[，。；：、！？]/;
 const tall = (col) => [...col].reduce((n, c) => n + (MARK.test(c) ? 0.45 : STEP), 0);
 export function setV(text, w, h, max) {
@@ -96,13 +103,17 @@ function putV(g, f, right, y) {
   g.font = song(f.s); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
   f.cols.forEach((col, i) => { let q = 0; for (const c of col) { if (MARK.test(c)) { q += 0.45; continue; } g.fillText(c, right - f.s * (0.5 + f.at[i]), y + f.s * (0.88 + q)); q += STEP; } });
 }
+// 圆角框自己描：老手机的画布没有 roundRect
+export function pill(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+// 正文排在卡片哪儿：小红书版要在同一个地方叠一层能长按的字
+export const place = (text, from) => ({ ...setV(text, 1080 - 84 * 2 - (from ? 96 : 0), 900, 200), right: 1080 - 84, top: 72 });
 // 落款：出处小字，下面盖一方朝代印。底边和正文最长那列对齐
 function putFrom(g, from, era, x, y, h) {
   const t = from.replaceAll('《', '︽').replaceAll('》', '︾').replaceAll('·', '・'), n = [...t].length, seal = era ? [...era].length * 42 + 22 : 0;
   const s = Math.floor(Math.min(44, (h - seal - 18) / (n * STEP))), all = n * STEP * s + (seal && 18 + seal), top = y + Math.max(0, h - all);
   putV(g, { s, cols: [t], at: [0] }, x + s / 2, top);
   if (!era) return;
-  g.save(); g.fillStyle = '#B3201A'; g.beginPath(); g.roundRect(x - 29, top + all - seal, 58, seal, 8); g.fill();
+  g.save(); g.fillStyle = '#B3201A'; pill(g, x - 29, top + all - seal, 58, seal, 8); g.fill();
   g.fillStyle = '#FFF6E6'; putV(g, { s: 38, cols: [era], at: [0] }, x + 19, top + all - seal + 12); g.restore();
 }
 
@@ -118,7 +129,7 @@ function petal(g, shape, a, b, w) {
   else { g.moveTo(a, -w * 0.3); g.bezierCurveTo(lerp(a, b, 0.5), -w * 1.5, lerp(a, b, 0.55), w * 0.1, b + 16, -w * 0.75); g.bezierCurveTo(b + 10, w * 0.9, lerp(a, b, 0.5), w * 1.3, a, w * 0.3); }
   g.closePath();
 }
-// 奇葩花瓣，画在 x 从 a 到 b 的一条上，自己带颜色
+// 怪花瓣，画在 x 从 a 到 b 的一条上，自己带颜色
 function odd(g, shape, a, b, c, awake) {
   const L = b - a, fill = (col, w = 10) => { g.fillStyle = col; g.fill(); line(g, w); };
   const dot = (x, y, r, col) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); };
@@ -166,8 +177,8 @@ function face(g, f, glad, t) {
   if (e === 5) { eye(-58, -16, 24, bob * 0.8, 3); eye(0, -48, 24, bob * 0.8, 3); eye(58, -16, 24, bob * 0.8, 3); }
   if (e === 6) { g.beginPath(); g.moveTo(-104, -44); g.lineTo(104, -44); line(g, 12); for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 10, -44); g.lineTo(s * 96, -44); g.quadraticCurveTo(s * 94, 14, s * 52, 14); g.quadraticCurveTo(s * 12, 12, s * 10, -44); g.fillStyle = INK; g.fill(); g.beginPath(); g.moveTo(s * 52 - 22, -32); g.lineTo(s * 52 - 34, -8); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke(); } }
   const m = f.mouth;
-  if (m === 0) { g.beginPath(); g.moveTo(-52, 30); g.quadraticCurveTo(0, 42, 52, 30); g.quadraticCurveTo(46, 100, 0, 100); g.quadraticCurveTo(-46, 100, -52, 30); g.fillStyle = '#7A0F1E'; g.fill(); g.save(); g.clip(); dot(0, 104, 30, '#FF6F7F'); g.restore(); g.beginPath(); g.moveTo(-52, 30); g.quadraticCurveTo(0, 42, 52, 30); g.quadraticCurveTo(46, 100, 0, 100); g.quadraticCurveTo(-46, 100, -52, 30); line(g, 9); }
-  if (m === 1) { g.beginPath(); g.moveTo(-56, 34); g.lineTo(56, 34); g.quadraticCurveTo(48, 86, 0, 86); g.quadraticCurveTo(-48, 86, -56, 34); g.fillStyle = '#fff'; g.fill(); g.save(); g.clip(); g.fillStyle = '#FFC400'; g.fillRect(8, 30, 26, 60); g.restore(); line(g, 9); for (const x of [-22, 8, 34]) { g.beginPath(); g.moveTo(x, 36); g.lineTo(x, 80); line(g, 6); } }
+  if (m === 0) { g.beginPath(); g.moveTo(-52, 30); g.quadraticCurveTo(0, 42, 52, 30); g.quadraticCurveTo(46, 100, 0, 100); g.quadraticCurveTo(-46, 100, -52, 30); g.fillStyle = '#7A0F1E'; g.fill(); g.beginPath(); g.moveTo(-29, 94); g.quadraticCurveTo(-18, 74, 0, 74); g.quadraticCurveTo(18, 74, 29, 94); g.quadraticCurveTo(16, 100, 0, 100); g.quadraticCurveTo(-16, 100, -29, 94); g.fillStyle = '#FF6F7F'; g.fill(); g.beginPath(); g.moveTo(-52, 30); g.quadraticCurveTo(0, 42, 52, 30); g.quadraticCurveTo(46, 100, 0, 100); g.quadraticCurveTo(-46, 100, -52, 30); line(g, 9); }
+  if (m === 1) { g.beginPath(); g.moveTo(-56, 34); g.lineTo(56, 34); g.quadraticCurveTo(48, 86, 0, 86); g.quadraticCurveTo(-48, 86, -56, 34); g.fillStyle = '#fff'; g.fill(); line(g, 9); g.beginPath(); g.moveTo(8, 38); g.lineTo(34, 38); g.lineTo(34, 73); g.quadraticCurveTo(22, 81, 8, 82); g.closePath(); g.fillStyle = '#FFC400'; g.fill(); for (const x of [-22, 8, 34]) { g.beginPath(); g.moveTo(x, 36); g.lineTo(x, 80); line(g, 6); } }
   if (m === 2) { g.beginPath(); g.moveTo(-40, 56); g.quadraticCurveTo(20, 78, 58, 30); line(g, 11); }
   if (m === 3) { g.beginPath(); g.moveTo(2, 56); g.lineTo(4, 88); g.arc(24, 90, 20, Math.PI, 0, true); g.lineTo(44, 48); g.closePath(); g.fillStyle = '#FF6F7F'; g.fill(); line(g, 8); g.beginPath(); g.moveTo(-54, 38); g.quadraticCurveTo(0, 76, 56, 38); line(g, 11); }
   if (m === 4) { g.beginPath(); g.moveTo(-50, 42); g.quadraticCurveTo(-25, 76, 0, 48); g.quadraticCurveTo(25, 76, 50, 42); line(g, 11); }
@@ -204,7 +215,7 @@ function flower(g, f, p, t) {
     g.restore();
   }
   face(g, f, glad, t);
-  if (glad > 0.45 && f.hat === 1) { g.save(); g.rotate(0.24); g.beginPath(); g.moveTo(-58, -104); g.lineTo(4, -262); g.lineTo(62, -104); g.quadraticCurveTo(0, -84, -58, -104); g.fillStyle = '#fff'; g.fill(); g.save(); g.clip(); g.fillStyle = f.pet[0]; for (const y of [-240, -180, -120]) g.fillRect(-80, y, 160, 28); g.restore(); line(g); g.beginPath(); g.arc(4, -266, 20, 0, 7); g.fillStyle = '#FFD21F'; g.fill(); line(g, 9); g.restore(); }
+  if (glad > 0.45 && f.hat === 1) { g.save(); g.rotate(0.24); g.beginPath(); g.moveTo(-58, -104); g.lineTo(4, -262); g.lineTo(62, -104); g.quadraticCurveTo(0, -84, -58, -104); g.fillStyle = '#fff'; g.fill(); g.fillStyle = f.pet[0]; for (const [y, to] of [[-240, -212], [-180, -152], [-120, -98]]) { const side = (v) => [-58 + 62 * (-104 - v) / 158, 62 - 58 * (-104 - v) / 158], [a, b] = side(y), [c, d] = side(to); g.beginPath(); g.moveTo(a, y); g.lineTo(b, y); g.lineTo(d, to); g.lineTo(c, to); g.closePath(); g.fill(); } g.beginPath(); g.moveTo(-58, -104); g.lineTo(4, -262); g.lineTo(62, -104); g.quadraticCurveTo(0, -84, -58, -104); line(g); g.beginPath(); g.arc(4, -266, 20, 0, 7); g.fillStyle = '#FFD21F'; g.fill(); line(g, 9); g.restore(); }
   if (glad > 0.45 && f.hat === 2) for (const a of [-0.35, 0, 0.35]) { g.save(); g.rotate(a); g.beginPath(); g.moveTo(0, -118); g.quadraticCurveTo(a * 60, -150, a * 90, -176); line(g, 9); g.restore(); }
   g.restore();
 }
@@ -232,9 +243,9 @@ export function drawCard(g, c, p, t) {
   g.globalAlpha = 1; g.fillStyle = f.bg; g.fillRect(0, 0, W, H);
   const L = c.old ? 0 : -330;   // 直排的卡，花在左下，字从右上来
   if (!c.pic || p < 1) { g.save(); g.translate(L, D); flower(g, f, c.pic ? 0 : p, t); g.restore(); }
-  if (c.pic && p > 0) {        // 有配图：从花心往外展开，铺满整张
+  if (c.pic && p > 0) {        // 有配图：慢慢显出来，铺满整张（抖音的画布不能裁切，别用 clip）
     const k = Math.max(W / c.pic.width, H / c.pic.height), w = c.pic.width * k, h = c.pic.height * k;
-    g.save(); g.beginPath(); g.arc(370, 1040 + D, 1500 * p * p, 0, 7); g.clip(); g.drawImage(c.pic, (W - w) / 2, H - h, w, h); g.restore();
+    g.save(); g.globalAlpha = p; g.drawImage(c.pic, (W - w) / 2, H - h, w, h); g.restore();
   }
   g.fillStyle = c.pic && !c.wait ? c.tone ?? INK : INK;
   if (!c.old) {
