@@ -1,5 +1,5 @@
-// 一张祝福卡（1080×1350）：上面是字，下面是一朵奇葩。p=0 花蔫着、只见前半句；p=1 花开了、后半句砸下来。
-const INK = '#1B1410', DULL = '#C6CABF';
+// 一张祝福卡（1080×1350）：上面是字，下面是一朵奇葩。p=0 是睡着的花苞，p=1 花开、字落定。
+const INK = '#1B1410';
 export const BGS = ['#FFD21F', '#FF8FB1', '#7ED9A6', '#FF9A4D', '#8FD3F0'];
 const PETALS = [['#E6206A', '#FFFFFF'], ['#1F5FD0', '#FFD21F'], ['#E3291F', '#FFD21F'], ['#D81B60', '#FF9A4D'], ['#E3291F', '#FFFFFF']];
 const FACES = ['#FFFFFF', '#FFF0B8', '#BFF0D0', '#FFE14D', '#FFC9D6'];
@@ -9,7 +9,6 @@ const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x) => Math.max(0, Math.min(1, x));
 const back = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
-const mix = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(lerp(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), clamp(t))).toString(16).padStart(2, '0')).join('');
 
 export function makeFlower(seed) {
   const r = rng(seed), pick = (n) => Math.floor(r() * n);
@@ -33,8 +32,6 @@ function words(s) {
   return res;
 }
 function wrap(g, text, w) {
-  const head = text.match(/^祝\S+ 2027 (?!的|年)/)?.[0];   // “祝你 2027”自成一行，后面的词不被切开
-  if (head && g.measureText(text.replaceAll('|', '')).width > w) return [head.trim(), ...wrap(g, text.slice(head.length), w)];
   const lines = [];
   for (const raw of text.match(/[^，。；：！？]+[，。；：！？”」]*/g)) {
     const cl = raw.replaceAll('|', '');
@@ -55,7 +52,7 @@ function wrap(g, text, w) {
 }
 const font = (s) => `900 ${s}px Hei,"PingFang SC","PingFang TC","Noto Sans CJK SC",sans-serif`;
 const cache = new Map();
-const whole = (g, text, w) => text.replace(/^祝\S+ 2027 (?!的|年)/, '').match(/[^，。；：！？]+[，。；：！？”」]*/g).flatMap((c) => c.split('|')).some((c) => g.measureText(c.trim()).width > w);
+const whole = (g, text, w) => text.match(/[^，。；：！？]+[，。；：！？”」]*/g).flatMap((c) => c.split('|')).some((c) => g.measureText(c.trim()).width > w);
 function fit(g, text, w, h, max) {
   const key = [text, w, h, max].join('|');
   if (cache.has(key)) return cache.get(key);
@@ -92,16 +89,11 @@ function petal(g, shape, a, b, w) {
 }
 function face(g, f, glad, t) {
   const R = 122;
-  g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle = mix('#D9DACF', f.face, glad); g.fill(); line(g, 12);
+  g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle = f.face; g.fill(); line(g, 12);
   const dot = (x, y, r, c = INK) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); };
-  if (glad < 0.45) {
-    for (const s of [-1, 1]) {
-      dot(s * 44, -8, 25, '#fff'); line(g, 8); dot(s * 44, 2, 10);
-      g.save(); g.beginPath(); g.arc(s * 44, -8, 28, 0, 7); g.clip(); g.fillStyle = '#A9AE9F'; g.fillRect(s * 44 - 32, -44, 64, 34); g.restore();
-      g.beginPath(); g.moveTo(s * 44 - 26, -10); g.lineTo(s * 44 + 26, -10); line(g, 8);
-      g.beginPath(); g.moveTo(s * 72, -44); g.lineTo(s * 22, -58); line(g, 9);
-    }
-    g.beginPath(); g.arc(0, 78, 30, Math.PI * 1.15, Math.PI * 1.85); line(g, 10);
+  if (glad < 0.45) {   // 还没醒
+    for (const s of [-1, 1]) { dot(s * 78, 28, 17, '#FF7F8E'); g.beginPath(); g.arc(s * 44, -24, 24, Math.PI * 0.08, Math.PI * 0.92); line(g, 12); }
+    g.beginPath(); g.arc(0, 34, 24, Math.PI * 0.15, Math.PI * 0.85); line(g, 11);
     return;
   }
   if (f.eyes < 5) for (const s of [-1, 1]) dot(s * 78, 28, 17, '#FF7F8E');
@@ -125,10 +117,10 @@ function face(g, f, glad, t) {
 function flower(g, f, p, t) {
   const glad = clamp(p * 1.6), o = p >= 1 ? 1 : back(p);
   const sway = Math.sin(t * 1.7) * 0.05 * (0.4 + p);
-  const hx = lerp(850, 700, o) + sway * 160, hy = lerp(1165, 1062, o);
-  const green = mix('#7F8A6E', '#12935B', glad);
+  const hx = 700 + sway * 160, hy = lerp(1190, 1062, o);
+  const green = '#12935B';
   // 茎
-  const stem = () => { g.beginPath(); g.moveTo(600, 1400); g.bezierCurveTo(560, 1240, lerp(620, 640, o), lerp(960, 1200, o), hx, hy); };
+  const stem = () => { g.beginPath(); g.moveTo(600, 1400); g.bezierCurveTo(560, 1240, 640, 1200, hx, hy); };
   g.lineCap = 'round'; stem(); g.lineWidth = 50; g.strokeStyle = INK; g.stroke(); stem(); g.lineWidth = 28; g.strokeStyle = green; g.stroke();
   // 叶子当手
   for (const s of [-1, 1]) {
@@ -136,16 +128,14 @@ function flower(g, f, p, t) {
     g.beginPath(); g.moveTo(8, 0); g.bezierCurveTo(50, -74, 150, -70, 196, -8); g.bezierCurveTo(140, 44, 60, 40, 8, 0); g.fillStyle = green; g.fill(); line(g, 11);
     g.beginPath(); g.moveTo(40, -8); g.lineTo(150, -14); line(g, 7); g.restore();
   }
-  g.save(); g.translate(hx, hy); g.rotate(lerp(0.42, f.lean, o) + sway); g.scale(lerp(0.8, f.size, o), lerp(0.8, f.size, o));
-  const w = Math.min(74, 640 / f.n), len = lerp(186, 236, o);
+  g.save(); g.translate(hx, hy); g.rotate(f.lean + sway); g.scale(lerp(0.7, f.size, o), lerp(0.7, f.size, o));
+  const w = Math.min(74, 640 / f.n), len = lerp(140, 236, o);
   const back_ = f.n > 8 ? 2 : 1;
   for (let k = back_ - 1; k >= 0; k--) for (let i = 0; i < f.n; i++) {
-    let a = ((i + k * 0.5) / f.n) * Math.PI * 2 - Math.PI / 2;
-    let d = a - Math.PI / 2; d = Math.atan2(Math.sin(d), Math.cos(d));
-    a = Math.PI / 2 + d * lerp(0.55, 1, o);
+    const a = ((i + k * 0.5) / f.n) * Math.PI * 2 - Math.PI / 2;
     g.save(); g.rotate(a); petal(g, f.shape, 96, len + k * 22, w);
     const c = f.alt && (i + k) % 2 ? f.pet[1] : f.pet[0];
-    g.fillStyle = mix('#9A9C8E', c, glad); g.fill(); line(g);
+    g.fillStyle = c; g.fill(); line(g);
     if (glad > 0.5 && f.shape !== 4) {
       g.fillStyle = g.strokeStyle = c === f.pet[0] ? f.pet[1] : f.pet[0];
       if (f.mark === 1) { g.beginPath(); g.arc(len - 46, 0, Math.min(15, w * 0.3), 0, 7); g.fill(); }
@@ -161,29 +151,12 @@ function flower(g, f, p, t) {
 
 export function drawCard(g, c, p, t) {
   const f = makeFlower(c.seed), W = 1080, H = 1350, X = 72, w = W - X * 2;
-  g.globalAlpha = 1; g.fillStyle = DULL; g.fillRect(0, 0, W, H);
-  if (p > 0) { g.beginPath(); g.arc(720, 1080, 1500 * clamp(p * 1.5), 0, 7); g.fillStyle = f.bg; g.fill(); }
+  g.globalAlpha = 1; g.fillStyle = f.bg; g.fillRect(0, 0, W, H);
   flower(g, f, p, t);
   g.fillStyle = INK;
   let y = 64;
-  if (c.name) { const n = fit(g, c.name + '：', w, 90, 64); put(g, n, X, y); y += 92; }
-  if (c.b) {
-    const a = fit(g, c.a, w, 420, 156), q = clamp((p - 0.05) * 2.2), k = lerp(1, Math.min(0.5, 78 / a.s), q * q * (3 - 2 * q));
-    g.save(); g.translate(X, lerp(y + 40, y, q)); g.scale(k, k); put(g, a, 0, 0); g.restore();
-    const top = y + a.h * Math.min(0.5, 78 / a.s) + 34;
-    if (p > 0.3) {
-      const b = fit(g, c.b, w, 800 - top, 150), s = clamp((p - 0.3) / 0.4), z = lerp(1.35, 1, s * s);
-      g.save(); g.globalAlpha = clamp(s * 2); g.translate(X, top); g.scale(z, z); put(g, b, 0, 0); g.restore();
-    }
-  } else { put(g, fit(g, c.a, w, 790 - y, 132), X, y + 14); }
-  if (p > 0.6) {
-    g.globalAlpha = clamp((p - 0.6) * 5);
-    if (c.b) {
-      g.save(); g.translate(206, 1120); g.rotate(-0.13); const z = lerp(1.6, 1, clamp((p - 0.6) * 4)); g.scale(z, z);
-      g.beginPath(); g.roundRect(-128, -76, 256, 152, 14); g.fillStyle = '#C8161D'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.beginPath(); g.roundRect(-116, -64, 232, 128, 8); g.stroke();
-      g.fillStyle = '#fff'; g.font = font(48); g.textAlign = 'center'; c.stamp.forEach((s, i) => g.fillText(s, 0, -10 + i * 56)); g.restore();
-    }
-    g.fillStyle = INK; g.font = font(40); g.textAlign = 'left'; g.fillText(c.happy, X, 1290);
-  }
-  g.globalAlpha = 1;
+  if (c.name) { put(g, fit(g, c.name + '：', w, 90, 64), X, y); y += 92; }
+  const s = clamp(p / 0.45), z = lerp(1.2, 1, 1 - (1 - s) ** 3);
+  g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 790 - y, 132), 0, 0); g.restore();
+  g.textAlign = 'left'; g.font = font(100); g.fillText('2027', X, 1226); g.font = font(56); g.fillText(c.happy, X, 1296);
 }
