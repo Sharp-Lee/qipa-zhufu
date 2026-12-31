@@ -77,27 +77,33 @@ function fit(g, text, w, h, max) {
 }
 function put(g, f, x, y) { g.font = font(f.s); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; f.L.forEach((l, i) => g.fillText(l, x, y + f.s * 0.94 + i * f.s * 1.22)); }
 
-// 直排：标点处换列，从右往左；一列太长就按词均分。返回字号和各列
+// 直排：每列在哪儿断由句库里的 | 写定，这里一刀不切，只算字号。列尾标点不印；句子完了（。；！？）多空半格，列中间的顿号空半格
 const song = (s) => `700 ${s}px Song,"Songti SC","Songti TC","Noto Serif CJK SC",serif`;
-function fitV(text, w, h, max) {
-  const parts = text.replace('《', '︽').replace('》', '︾').split(/[，。；：、！？|]/).map((x) => x.trim()).filter(Boolean);
-  const cut = (cap) => parts.flatMap((part) => {
-    const n = [...part].length, k = Math.ceil(n / cap), cols = [''];
-    if (k === 1) return [part];
-    for (const wd of words(part)) if (cols.at(-1) && [...cols.at(-1) + wd].length > Math.ceil(n / k)) cols.push(wd); else cols[cols.length - 1] += wd;
-    return cols;
-  });
-  const best = (split, min, top = max) => {
-    for (let s = Math.min(max, top); s >= min; s -= 4) {
-      const cap = Math.floor(h / (s * 1.1)), cols = split ? cut(cap) : parts;
-      if (cols.length * s * 1.42 <= w && cols.every((x) => [...x].length <= cap)) return { s, cols };
-    }
-  };
-  return best(false, 76) ?? best(true, 60, 112) ?? { s: 60, cols: cut(Math.floor(h / 66)) };
+const STEP = 1.1, COL = 1.42, REST = 0.5, MARK = /[，。；：、！？]/;
+const tall = (col) => [...col].reduce((n, c) => n + (MARK.test(c) ? 0.45 : STEP), 0);
+export function setV(text, w, h, max) {
+  const cols = [], at = [];
+  let x = 0;
+  for (const raw of text.replace('《', '︽').replace('》', '︾').split('|')) {
+    const col = raw.trim().replace(/[，。；：、！？]+$/, '');
+    if (!col) continue;
+    cols.push(col); at.push(x); x += COL + (/[。；！？]$/.test(raw.trim()) ? REST : 0);
+  }
+  const wide = at.at(-1) + 1;
+  return { s: Math.floor(Math.min(max, h / Math.max(...cols.map(tall)), w / wide)), cols, at, wide };
 }
 function putV(g, f, right, y) {
   g.font = song(f.s); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  f.cols.forEach((col, i) => [...col].forEach((ch, j) => g.fillText(ch, right - f.s * (0.5 + i * 1.42), y + f.s * (0.88 + j * 1.1))));
+  f.cols.forEach((col, i) => { let q = 0; for (const c of col) { if (MARK.test(c)) { q += 0.45; continue; } g.fillText(c, right - f.s * (0.5 + f.at[i]), y + f.s * (0.88 + q)); q += STEP; } });
+}
+// 落款：出处小字，下面盖一方朝代印。底边和正文最长那列对齐
+function putFrom(g, from, era, x, y, h) {
+  const t = from.replaceAll('《', '︽').replaceAll('》', '︾').replaceAll('·', '・'), n = [...t].length, seal = era ? [...era].length * 42 + 22 : 0;
+  const s = Math.floor(Math.min(44, (h - seal - 18) / (n * STEP))), all = n * STEP * s + (seal && 18 + seal), top = y + Math.max(0, h - all);
+  putV(g, { s, cols: [t], at: [0] }, x + s / 2, top);
+  if (!era) return;
+  g.save(); g.fillStyle = '#B3201A'; g.beginPath(); g.roundRect(x - 29, top + all - seal, 58, seal, 8); g.fill();
+  g.fillStyle = '#FFF6E6'; putV(g, { s: 38, cols: [era], at: [0] }, x + 19, top + all - seal + 12); g.restore();
 }
 
 // ---- 花 ----
@@ -234,11 +240,10 @@ export function drawCard(g, c, p, t) {
   if (!c.old) {
     let right = W - 84;
     const TALL = c.pic ? 720 : 900;      // 字最高到哪儿：有图的让给图
-    if (c.name) { putV(g, { s: 72, cols: [c.name] }, right, 72); right -= 128; }
-    const from = c.from ? c.from.replaceAll('《', '︽').replaceAll('》', '︾').replaceAll('·', '・') : '', small = from && { s: Math.min(46, Math.floor(TALL / 1.1 / [...from].length)), cols: [from] };
-    const v = fitV(c.wait || c.a, right - 84 - (small ? 84 : 0), TALL, 250), s = c.wait ? 1 : clamp(p / 0.6);
+    if (c.name) { putV(g, { s: 72, cols: [c.name], at: [0] }, right, 72); right -= 128; }
+    const v = setV(c.wait || c.a, right - 84 - (c.from ? 96 : 0), TALL, 200), s = c.wait ? 1 : clamp(p / 0.6);
     g.save(); g.globalAlpha = s; g.translate(0, lerp(-46, 0, 1 - (1 - s) ** 3)); putV(g, v, right, 72);
-    if (small) putV(g, small, right - v.s * 1.42 * v.cols.length - 8, 72);
+    if (c.from) putFrom(g, c.from, c.era, right - v.s * v.wide - 66, 72, Math.max(560, v.s * Math.max(...v.cols.map(tall))));
     g.restore();
     if (c.wait) return;
     if (c.pic) return;
