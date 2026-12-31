@@ -10,7 +10,7 @@ const DAYS = [['元旦', '2026-12-29', '2027-01-04'], ['除夕', '2027-02-02', '
 export const today = (now) => (DAYS.find(([, from, to]) => now >= Date.parse(from + 'T00:00:00+08:00') && now < Date.parse(to + 'T00:00:00+08:00')) || ['通用'])[0];
 
 export const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
-export const plain = (s) => s.replaceAll('|', '');
+export const plain = (s) => s.split('|').join('');
 export const lineId = (s) => hash(plain(s)).toString(36);   // 句子的编号，由句子本身算出：送花的链接和配图都按它找
 const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -86,6 +86,13 @@ function put(g, f, x, y) { g.font = font(f.s); g.textAlign = 'left'; g.textBasel
 let songName = 'Song';
 export const setSong = (name) => { songName = name; };   // 抖音小站装好字体后会另给一个名字
 export const song = (s) => `700 ${s}px ${songName},"Songti SC","Songti TC","Noto Serif CJK SC",serif`;
+// 抖音兴趣卡装不了字体：给一个会描字的函数，(画布, 字, 字号, x, y, 对齐)
+let ink = null;
+export const setInk = (fn) => { ink = fn; };
+function type(g, text, s, x, y, align) {
+  if (ink) return ink(g, text, s, x, y, align);
+  g.font = song(s); g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(text, x, y);
+}
 const STEP = 1.1, COL = 1.42, REST = 0.5, MARK = /[，。；：、！？]/;
 const tall = (col) => [...col].reduce((n, c) => n + (MARK.test(c) ? 0.45 : STEP), 0);
 export function setV(text, w, h, max) {
@@ -96,12 +103,11 @@ export function setV(text, w, h, max) {
     if (!col) continue;
     cols.push(col); at.push(x); x += COL + (/[。；！？]$/.test(raw.trim()) ? REST : 0);
   }
-  const wide = at.at(-1) + 1;
+  const wide = at[at.length - 1] + 1;
   return { s: Math.floor(Math.min(max, h / Math.max(...cols.map(tall)), w / wide)), cols, at, wide };
 }
 function putV(g, f, right, y) {
-  g.font = song(f.s); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  f.cols.forEach((col, i) => { let q = 0; for (const c of col) { if (MARK.test(c)) { q += 0.45; continue; } g.fillText(c, right - f.s * (0.5 + f.at[i]), y + f.s * (0.88 + q)); q += STEP; } });
+  f.cols.forEach((col, i) => { let q = 0; for (const c of col) { if (MARK.test(c)) { q += 0.45; continue; } type(g, c, f.s, right - f.s * (0.5 + f.at[i]), y + f.s * (0.88 + q), 'center'); q += STEP; } });
 }
 // 圆角框自己描：老手机的画布没有 roundRect
 export function pill(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -109,7 +115,7 @@ export function pill(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.ar
 export const place = (text, from) => ({ ...setV(text, 1080 - 84 * 2 - (from ? 96 : 0), 900, 200), right: 1080 - 84, top: 72 });
 // 落款：出处小字，下面盖一方朝代印。底边和正文最长那列对齐
 function putFrom(g, from, era, x, y, h) {
-  const t = from.replaceAll('《', '︽').replaceAll('》', '︾').replaceAll('·', '・'), n = [...t].length, seal = era ? [...era].length * 42 + 22 : 0;
+  const t = [...from].map((c) => ({ '《': '︽', '》': '︾', '·': '・' })[c] || c).join(''), n = [...t].length, seal = era ? [...era].length * 42 + 22 : 0;
   const s = Math.floor(Math.min(44, (h - seal - 18) / (n * STEP))), all = n * STEP * s + (seal && 18 + seal), top = y + Math.max(0, h - all);
   putV(g, { s, cols: [t], at: [0] }, x + s / 2, top);
   if (!era) return;
@@ -259,7 +265,7 @@ export function drawCard(g, c, p, t) {
     if (c.wait) return;
     if (c.pic) return;
     const [big, tail] = c.foot;
-    g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.font = song(104); g.fillText(big, W - 84, 1224 + D); g.font = song(56); g.fillText(tail, W - 84, 1294 + D);
+    type(g, big, 104, W - 84, 1224 + D, 'right'); type(g, tail, 56, W - 84, 1294 + D, 'right');
     return;
   }
   let y = 64;
@@ -268,4 +274,18 @@ export function drawCard(g, c, p, t) {
   const s = clamp(p / 0.45), z = lerp(1.2, 1, 1 - (1 - s) ** 3);
   g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 750 + D - y, 132), 0, 0); g.restore();
   g.textAlign = 'left'; g.font = font(100); g.fillText(c.foot[0], X, 1226 + D); g.font = font(56); g.fillText(c.foot[1], X, 1296 + D);
+}
+
+// 花开完以后只有花在晃：把花那一块（一直到 to）重画就行，字不动
+export function drawFlower(g, c, t, to) {
+  const f = makeFlower(c.seed);
+  g.fillStyle = f.bg; g.fillRect(-200, 985, 920, to - 985);
+  g.save(); g.translate(-330, 270); flower(g, f, c.wait ? 0 : 1, t); g.restore();
+}
+// 花茎从卡片底边（1620）接着往下长到 to：起点和方向都接着 flower 里那根茎
+export function drawStem(g, to) {
+  for (const [w, color] of [[50, INK], [28, '#12935B']]) {
+    g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'butt';
+    g.beginPath(); g.moveTo(270, 1670); g.bezierCurveTo(285, 1730, 292, Math.min(1780, (1730 + to) / 2), 292, Math.min(1850, to)); g.lineTo(292, to); g.stroke();
+  }
 }
