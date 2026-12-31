@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>一花一愿</title>
+<style>
+@font-face{font-family:Song;font-weight:700;src:url(fonts/song.woff2) format('woff2')}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#FFD21F;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body{font:700 14px/20px -apple-system,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans CJK SC",sans-serif;color:#1B1410}
+#app{position:relative;height:100%;max-width:520px;margin:0 auto}
+#stage{position:absolute;top:0;left:0;width:100%;height:100%;cursor:pointer}
+#stage canvas{display:block;width:100%;height:100%}
+#words{position:absolute;left:0;top:0;color:transparent;font-family:Song,serif;font-weight:700;-webkit-user-select:all;user-select:all}
+#words p{position:absolute;-webkit-writing-mode:vertical-rl;writing-mode:vertical-rl;text-orientation:upright;white-space:nowrap}
+#words::selection,#words p::selection{background:rgba(31,95,208,.28);color:transparent}
+#boot{position:absolute;left:0;right:0;top:30%;text-align:center;font:700 44px/1.3 Song,serif}
+#boot small{display:block;font-size:18px;margin-top:10px}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;-webkit-appearance:none;appearance:none}
+button:focus{outline:none}
+button:focus-visible{outline:3px solid #1F5FD0;outline-offset:-3px}
+#top{position:absolute;top:0;left:0;width:100%;padding-top:48px;padding-top:calc(48px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)))}
+#who{display:flex;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 12px}
+#who::-webkit-scrollbar{display:none}
+#who button{flex:none;height:48px;padding:0 4px}
+#who span{display:block;line-height:32px;padding:0 16px;border-radius:16px;background:rgba(255,255,255,.5)}
+#who .on span{background:#1B1410;color:#fff}
+/* 花种在土坡上，坡比底色深一号；坡上的动作只有图标和字，不加底、不加框，按下去变淡 */
+#bottom{position:absolute;bottom:0;left:0;width:100%;padding:24px 12px 14px;padding-bottom:calc(14px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));pointer-events:none}
+#soil{position:absolute;top:0;bottom:0;left:50%;width:140vw;margin-left:-70vw;border-radius:50% 50% 0 0/40px 40px 0 0}
+#do{position:relative;display:flex}
+#do button{flex:1 1 0;min-width:0;height:56px;pointer-events:auto;white-space:nowrap}
+#do button:active{opacity:.5}
+#do svg{display:block;width:24px;height:24px;margin:0 auto 4px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+#tip{position:relative;margin-top:10px;text-align:center;font-weight:400;font-size:12px;line-height:18px;opacity:.7}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="stage"><p id="boot">一花一愿<small>一朵花，一句愿你好</small></p></div>
+<div id="top"><div id="who"></div></div>
+<div id="bottom"><div id="soil"></div>
+<div id="do">
+<button id="next"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg><span>换一句</span></button>
+<button id="save"><svg viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></svg><span>存到相册</span></button>
+<button id="post"><svg viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></svg><span>发成笔记</span></button>
+<button id="share"><svg viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg><span>分享给他</span></button>
+</div>
+<p id="tip">点一下花也能换，长按大字可以复制</p>
+</div>
+</div>
+<script src="xhs.js"></script>
+</body>
+</html>

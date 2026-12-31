@@ -258,9 +258,10 @@ export function drawCard(g, c, p, t) {
     let right = W - 84;
     const TALL = c.pic ? 720 : 900;      // 字最高到哪儿：有图的让给图
     if (c.name) { putV(g, { s: 72, cols: [c.name], at: [0] }, right, 72); right -= 128; }
-    const v = setV(c.wait || c.a, right - 84 - (c.from ? 96 : 0), TALL, 200), s = c.wait ? 1 : clamp(p / 0.6);
+    const from = !c.wait && c.from;      // 还没点醒，出处先不写
+    const v = setV(c.wait || c.a, right - 84 - (from ? 96 : 0), TALL, 200), s = c.wait ? 1 : clamp(p / 0.6);
     g.save(); g.globalAlpha = s; g.translate(0, lerp(-46, 0, 1 - (1 - s) ** 3)); putV(g, v, right, 72);
-    if (c.from) putFrom(g, c.from, c.era, right - v.s * v.wide - 66, 72, Math.max(560, v.s * Math.max(...v.cols.map(tall))));
+    if (from) putFrom(g, from, c.era, right - v.s * v.wide - 66, 72, Math.max(560, v.s * Math.max(...v.cols.map(tall))));
     g.restore();
     if (c.wait) return;
     if (c.pic) return;
@@ -276,16 +277,15 @@ export function drawCard(g, c, p, t) {
   g.textAlign = 'left'; g.font = font(100); g.fillText(c.foot[0], X, 1226 + D); g.font = font(56); g.fillText(c.foot[1], X, 1296 + D);
 }
 
-// 花开完以后只有花在晃：把花那一块（一直到 to）重画就行，字不动
-export function drawFlower(g, c, t, to) {
+// 花开完以后只有花在晃：只重画花，字不动。擦底由调用的人做（stage.ts）
+export function drawFlower(g, c, t) {
   const f = makeFlower(c.seed);
-  g.fillStyle = f.bg; g.fillRect(-200, 985, 920, to - 985);
   g.save(); g.translate(-330, 270); flower(g, f, c.wait ? 0 : 1, t); g.restore();
 }
 // 花茎从卡片底边（1620）接着往下长到 to：起点和方向都接着 flower 里那根茎
 export function drawStem(g, to) {
-  for (const [w, color] of [[50, INK], [28, '#12935B']]) {
+  for (const [w, color, back] of [[50, INK, 0], [28, '#12935B', 8]]) {   // 绿的往回多画一点，接口上不留细线
     g.strokeStyle = color; g.lineWidth = w; g.lineCap = 'butt';
-    g.beginPath(); g.moveTo(270, 1670); g.bezierCurveTo(285, 1730, 292, Math.min(1780, (1730 + to) / 2), 292, Math.min(1850, to)); g.lineTo(292, to); g.stroke();
+    g.beginPath(); g.moveTo(270 - back / 4, 1670 - back); g.lineTo(270, 1670); g.bezierCurveTo(285, 1730, 292, Math.min(1780, (1730 + to) / 2), 292, Math.min(1850, to)); g.lineTo(292, to); g.stroke();
   }
 }
