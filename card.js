@@ -1,10 +1,12 @@
-// 一张祝福卡（1080×1350）：上面是字，下面是一朵奇葩。p=0 是睡着的花苞，p=1 花开、字落定。
+// 一张祝福卡（1080×1620）：上面是字，下面是一朵奇葩。p=0 是睡着的花苞，p=1 花开、字落定。
 const INK = '#1B1410';
 export const BGS = ['#FFD21F', '#FF8FB1', '#7ED9A6', '#FF9A4D', '#8FD3F0'];
 const PETALS = [['#E6206A', '#FFFFFF'], ['#1F5FD0', '#FFD21F'], ['#E3291F', '#FFD21F'], ['#D81B60', '#FF9A4D'], ['#E3291F', '#FFFFFF']];
 const FACES = ['#FFFFFF', '#FFF0B8', '#BFF0D0', '#FFE14D', '#FFC9D6'];
 
 export const hash = (s) => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
+export const plain = (s) => s.replaceAll('|', '');
+export const lineId = (s) => hash(plain(s)).toString(36);   // 句子的编号，由句子本身算出：送花的链接和配图都按它找
 const rng = (a) => () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const lerp = (a, b, t) => a + (b - a) * t;
 const clamp = (x) => Math.max(0, Math.min(1, x));
@@ -85,13 +87,13 @@ function fitV(text, w, h, max) {
     for (const wd of words(part)) if (cols.at(-1) && [...cols.at(-1) + wd].length > Math.ceil(n / k)) cols.push(wd); else cols[cols.length - 1] += wd;
     return cols;
   });
-  const best = (split, min) => {
-    for (let s = max; s >= min; s -= 4) {
+  const best = (split, min, top = max) => {
+    for (let s = Math.min(max, top); s >= min; s -= 4) {
       const cap = Math.floor(h / (s * 1.1)), cols = split ? cut(cap) : parts;
       if (cols.length * s * 1.42 <= w && cols.every((x) => [...x].length <= cap)) return { s, cols };
     }
   };
-  return best(false, 84) ?? best(true, 60) ?? { s: 60, cols: cut(Math.floor(h / 66)) };
+  return best(false, 76) ?? best(true, 60, 112) ?? { s: 60, cols: cut(Math.floor(h / 66)) };
 }
 function putV(g, f, right, y) {
   g.font = song(f.s); g.textAlign = 'center'; g.textBaseline = 'alphabetic';
@@ -206,8 +208,8 @@ export function burst(g, seed, age, old) {
   const r = rng(seed ^ 77), cx = old ? 700 : 370;
   for (let i = 0; i < 46; i++) {
     const a = -Math.PI / 2 + (r() - 0.5) * 2.3, v = 900 + r() * 1100, kind = i % 4, sp = (r() - 0.5) * 9, s = 0.8 + r() * 0.7;
-    const x = cx + Math.cos(a) * v * age, y = 1040 + Math.sin(a) * v * age + 1150 * age * age;
-    if (y > 1450) continue;
+    const x = cx + Math.cos(a) * v * age, y = 1310 + Math.sin(a) * v * age + 1150 * age * age;
+    if (y > 1720) continue;
     g.save(); g.translate(x, y); g.rotate(sp * age); g.scale(s, s); g.beginPath();
     if (kind === 0) { g.moveTo(-40, -14); g.quadraticCurveTo(-20, 0, -16, -6); g.quadraticCurveTo(0, -34, 16, -6); g.quadraticCurveTo(20, 0, 40, -14); g.quadraticCurveTo(34, 26, 0, 26); g.quadraticCurveTo(-34, 26, -40, -14); g.fillStyle = '#FFC400'; }
     if (kind === 1) { g.arc(0, 0, 24, 0, 7); g.fillStyle = '#FF7A1A'; }
@@ -220,24 +222,34 @@ export function burst(g, seed, age, old) {
 }
 
 export function drawCard(g, c, p, t) {
-  const f = makeFlower(c.seed), W = 1080, H = 1350, X = 72, w = W - X * 2;
+  const f = makeFlower(c.seed), W = 1080, H = 1620, D = H - 1350, X = 72, w = W - X * 2;
   g.globalAlpha = 1; g.fillStyle = f.bg; g.fillRect(0, 0, W, H);
   const L = c.old ? 0 : -330;   // 直排的卡，花在左下，字从右上来
-  g.save(); g.translate(L, 0); flower(g, f, p, t); g.restore();
-  g.fillStyle = INK;
+  if (!c.pic || p < 1) { g.save(); g.translate(L, D); flower(g, f, c.pic ? 0 : p, t); g.restore(); }
+  if (c.pic && p > 0) {        // 有配图：从花心往外展开，铺满整张
+    const k = Math.max(W / c.pic.width, H / c.pic.height), w = c.pic.width * k, h = c.pic.height * k;
+    g.save(); g.beginPath(); g.arc(370, 1040 + D, 1500 * p * p, 0, 7); g.clip(); g.drawImage(c.pic, (W - w) / 2, H - h, w, h); g.restore();
+  }
+  g.fillStyle = c.pic && !c.wait ? c.tone ?? INK : INK;
   if (!c.old) {
     let right = W - 84;
+    const TALL = c.pic ? 720 : 900;      // 字最高到哪儿：有图的让给图
     if (c.name) { putV(g, { s: 72, cols: [c.name] }, right, 72); right -= 128; }
-    const v = fitV(c.wait || c.a, right - 84, 690, 230), s = c.wait ? 1 : clamp(p / 0.6);
-    g.save(); g.globalAlpha = s; g.translate(0, lerp(-46, 0, 1 - (1 - s) ** 3)); putV(g, v, right, 72); g.restore();
+    const from = c.from ? c.from.replaceAll('《', '︽').replaceAll('》', '︾').replaceAll('·', '・') : '', small = from && { s: Math.min(46, Math.floor(TALL / 1.1 / [...from].length)), cols: [from] };
+    const v = fitV(c.wait || c.a, right - 84 - (small ? 84 : 0), TALL, 250), s = c.wait ? 1 : clamp(p / 0.6);
+    g.save(); g.globalAlpha = s; g.translate(0, lerp(-46, 0, 1 - (1 - s) ** 3)); putV(g, v, right, 72);
+    if (small) putV(g, small, right - v.s * 1.42 * v.cols.length - 8, 72);
+    g.restore();
     if (c.wait) return;
-    g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.font = song(104); g.fillText('2027', W - 84, 1224); g.font = song(56); g.fillText(c.happy, W - 84, 1294);
+    if (c.pic) return;
+    const [big, tail] = c.foot;
+    g.textAlign = 'right'; g.textBaseline = 'alphabetic'; g.font = song(104); g.fillText(big, W - 84, 1224 + D); g.font = song(56); g.fillText(tail, W - 84, 1294 + D);
     return;
   }
   let y = 64;
   if (c.name) { put(g, fit(g, c.name + '：', w, 90, 64), X, y); y += 92; }
   if (c.wait) { put(g, fit(g, c.wait, w, 640, 150), X, y + 14); return; }   // 收花的人还没点
   const s = clamp(p / 0.45), z = lerp(1.2, 1, 1 - (1 - s) ** 3);
-  g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 750 - y, 132), 0, 0); g.restore();
-  g.textAlign = 'left'; g.font = font(100); g.fillText('2027', X, 1226); g.font = font(56); g.fillText(c.happy, X, 1296);
+  g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 750 + D - y, 132), 0, 0); g.restore();
+  g.textAlign = 'left'; g.font = font(100); g.fillText(c.foot[0], X, 1226 + D); g.font = font(56); g.fillText(c.foot[1], X, 1296 + D);
 }
