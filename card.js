@@ -205,6 +205,6 @@ export function drawCard(g, c, p, t) {
   if (c.name) { put(g, fit(g, c.name + '：', w, 90, 64), X, y); y += 92; }
   if (c.wait) { put(g, fit(g, c.wait, w, 640, 150), X, y + 14); return; }   // 收花的人还没点
   const s = clamp(p / 0.45), z = lerp(1.2, 1, 1 - (1 - s) ** 3);
-  g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 790 - y, 132), 0, 0); g.restore();
+  g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 750 - y, 132), 0, 0); g.restore();
   g.textAlign = 'left'; g.font = font(100); g.fillText('2027', X, 1226); g.font = font(56); g.fillText(c.happy, X, 1296);
 }
