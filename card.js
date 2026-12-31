@@ -13,14 +13,14 @@ const back = (t) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
 export function makeFlower(seed) {
   const r = rng(seed), pick = (n) => Math.floor(r() * n);
   const bg = seed % BGS.length;
-  return { bg: BGS[bg], pet: PETALS[bg], n: 5 + pick(8), shape: pick(6), mark: pick(3), alt: r() < 0.5, face: FACES[pick(FACES.length)] , eyes: pick(7), mouth: pick(5), hat: pick(5), size: lerp(0.92, 1.1, r()), lean: lerp(-0.12, 0.12, r()) };
+  return { bg: BGS[bg], pet: PETALS[bg], n: 5 + pick(8), shape: r() < 0.55 ? 6 + pick(5) : pick(6), mark: pick(3), alt: r() < 0.5, face: FACES[pick(FACES.length)] , eyes: pick(7), mouth: pick(5), hat: pick(5), size: lerp(0.92, 1.1, r()), lean: lerp(-0.12, 0.12, r()) };
 }
 
 // ---- 排字：标点处优先换行，长句按词均分，不留孤字 ----
 const seg = globalThis.Intl?.Segmenter ? new Intl.Segmenter('zh', { granularity: 'word' }) : null;
 function words(s) {
   const out = [];
-  for (const m of s.matchAll(/[\w+.:]+|[^\w+.:]+/g)) {
+  for (const m of s.matchAll(/2027 年|[\w+.:]+|[^\w+.:]+/g)) {
     if (/^\w/.test(m[0]) || !seg) { out.push(...(/^\w/.test(m[0]) ? [m[0]] : [...m[0]])); continue; }
     for (const w of seg.segment(m[0])) out.push(w.segment);
   }
@@ -87,6 +87,33 @@ function petal(g, shape, a, b, w) {
   else { g.moveTo(a, -w * 0.3); g.bezierCurveTo(lerp(a, b, 0.5), -w * 1.5, lerp(a, b, 0.55), w * 0.1, b + 16, -w * 0.75); g.bezierCurveTo(b + 10, w * 0.9, lerp(a, b, 0.5), w * 1.3, a, w * 0.3); }
   g.closePath();
 }
+// 奇葩花瓣，画在 x 从 a 到 b 的一条上，自己带颜色
+function odd(g, shape, a, b, c, awake) {
+  const L = b - a, fill = (col, w = 10) => { g.fillStyle = col; g.fill(); line(g, w); };
+  const dot = (x, y, r, col) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = col; g.fill(); };
+  if (shape === 6) {        // 鱼，头朝外
+    g.beginPath(); g.moveTo(a + L * 0.32, 0); g.lineTo(a, -34); g.lineTo(a, 34); g.closePath(); fill(c);
+    g.beginPath(); g.moveTo(a + L * 0.2, 0); g.quadraticCurveTo(a + L * 0.62, -66, b + 26, 0); g.quadraticCurveTo(a + L * 0.62, 66, a + L * 0.2, 0); g.closePath(); fill(c);
+    dot(b - 14, -8, 14, '#fff'); line(g, 6); dot(b - 12, -8, awake ? 6 : 3, INK);
+    g.beginPath(); g.arc(b - 52, 0, 22, -1, 1); line(g, 7);
+  } else if (shape === 7) { // 辣椒
+    g.beginPath(); g.moveTo(a + 6, -26); g.bezierCurveTo(a + L * 0.5, -46, a + L * 0.8, -20, b + 40, -40); g.bezierCurveTo(b - 4, 26, a + L * 0.5, 44, a + 6, 26); g.closePath(); fill('#E3291F');
+    g.beginPath(); g.moveTo(a + L * 0.35, -16); g.quadraticCurveTo(a + L * 0.6, -20, a + L * 0.78, -14); g.lineWidth = 8; g.strokeStyle = '#fff'; g.stroke();
+    g.beginPath(); g.moveTo(a - 4, -30); g.quadraticCurveTo(a + 34, 0, a - 4, 30); g.closePath(); fill('#12935B');
+  } else if (shape === 8) { // 香蕉
+    g.beginPath(); g.moveTo(a, -10); g.quadraticCurveTo(a + L * 0.55, -78, b + 24, -26); g.lineTo(b + 30, -4); g.quadraticCurveTo(a + L * 0.6, -4, a + 4, 32); g.closePath(); fill('#FFE14D');
+    g.beginPath(); g.moveTo(a + 26, 0); g.quadraticCurveTo(a + L * 0.6, -42, b, -22); line(g, 6);
+    g.beginPath(); g.moveTo(b + 12, -28); g.lineTo(b + 32, -30); g.lineTo(b + 34, -4); g.lineTo(b + 16, -4); g.closePath(); g.fillStyle = INK; g.fill();
+  } else if (shape === 9) { // 手套，在打招呼
+    g.beginPath(); g.moveTo(a, -15); g.lineTo(b - 74, -15); g.lineTo(b - 74, 15); g.lineTo(a, 15); g.closePath(); fill(c);
+    g.beginPath(); g.moveTo(b - 78, -30); for (const [y, x] of [[-32, 16], [-11, 32], [11, 30]]) { g.lineTo(b + x - 14, y - 10); g.arc(b + x - 14, y, 10, -1.57, 1.57); g.lineTo(b - 28, y + 10); }
+    g.lineTo(b - 30, 26); g.lineTo(b - 22, 50); g.arc(b - 33, 53, 11, 0, 2.6); g.lineTo(b - 78, 28); g.closePath(); fill('#fff', 8);
+  } else {                  // 鸡腿
+    g.beginPath(); g.moveTo(a, -10); g.lineTo(b - 70, -10); g.lineTo(b - 70, 10); g.lineTo(a, 10); g.closePath(); fill('#fff', 9);
+    g.beginPath(); g.moveTo(a + L * 0.38, 0); g.bezierCurveTo(a + L * 0.5, -40, b - 20, -72, b + 26, -14); g.bezierCurveTo(b + 44, 40, b - 40, 62, a + L * 0.38, 0); g.closePath(); fill('#C86A1E');
+    g.beginPath(); g.arc(b - 12, -8, 22, -1.9, -0.6); g.lineWidth = 8; g.strokeStyle = '#FFD9A0'; g.stroke();
+  }
+}
 function face(g, f, glad, t) {
   const R = 122;
   g.beginPath(); g.arc(0, 0, R, 0, 7); g.fillStyle = f.face; g.fill(); line(g, 12);
@@ -130,11 +157,13 @@ function flower(g, f, p, t) {
   }
   g.save(); g.translate(hx, hy); g.rotate(f.lean + sway); g.scale(lerp(0.7, f.size, o), lerp(0.7, f.size, o));
   const w = Math.min(74, 640 / f.n), len = lerp(140, 236, o);
-  const back_ = f.n > 8 ? 2 : 1;
-  for (let k = back_ - 1; k >= 0; k--) for (let i = 0; i < f.n; i++) {
-    const a = ((i + k * 0.5) / f.n) * Math.PI * 2 - Math.PI / 2;
-    g.save(); g.rotate(a); petal(g, f.shape, 96, len + k * 22, w);
+  const wild = f.shape > 5, back_ = f.n > 8 && !wild ? 2 : 1, N = wild ? 5 + f.n % 4 : f.n;
+  for (let k = back_ - 1; k >= 0; k--) for (let i = 0; i < N; i++) {
+    const a = ((i + k * 0.5) / N) * Math.PI * 2 - Math.PI / 2;
     const c = f.alt && (i + k) % 2 ? f.pet[1] : f.pet[0];
+    g.save(); g.rotate(a);
+    if (wild) { g.rotate(Math.sin(t * 6 + i * 1.7) * 0.07 * p); odd(g, f.shape, 100, len + 14, c, glad > 0.5); g.restore(); continue; }
+    petal(g, f.shape, 96, len + k * 22, w);
     g.fillStyle = c; g.fill(); line(g);
     if (glad > 0.5 && f.shape !== 4) {
       g.fillStyle = g.strokeStyle = c === f.pet[0] ? f.pet[1] : f.pet[0];
@@ -149,6 +178,24 @@ function flower(g, f, p, t) {
   g.restore();
 }
 
+// 点开那一下喷出来的东西：元宝、橘子、星星、花瓣。age 是开花后几秒
+export function burst(g, seed, age) {
+  const r = rng(seed ^ 77);
+  for (let i = 0; i < 46; i++) {
+    const a = -Math.PI / 2 + (r() - 0.5) * 2.3, v = 900 + r() * 1100, kind = i % 4, sp = (r() - 0.5) * 9, s = 0.8 + r() * 0.7;
+    const x = 700 + Math.cos(a) * v * age, y = 1040 + Math.sin(a) * v * age + 1150 * age * age;
+    if (y > 1450) continue;
+    g.save(); g.translate(x, y); g.rotate(sp * age); g.scale(s, s); g.beginPath();
+    if (kind === 0) { g.moveTo(-40, -14); g.quadraticCurveTo(-20, 0, -16, -6); g.quadraticCurveTo(0, -34, 16, -6); g.quadraticCurveTo(20, 0, 40, -14); g.quadraticCurveTo(34, 26, 0, 26); g.quadraticCurveTo(-34, 26, -40, -14); g.fillStyle = '#FFC400'; }
+    if (kind === 1) { g.arc(0, 0, 24, 0, 7); g.fillStyle = '#FF7A1A'; }
+    if (kind === 2) { for (let j = 0; j < 10; j++) { const q = j % 2 ? 12 : 28, b = j * Math.PI / 5; g.lineTo(Math.cos(b) * q, Math.sin(b) * q); } g.fillStyle = '#fff'; }
+    if (kind === 3) { g.ellipse(0, 0, 26, 13, 0, 0, 7); g.fillStyle = '#E6206A'; }
+    g.closePath(); g.fill(); line(g, 7);
+    if (kind === 1) { g.beginPath(); g.ellipse(10, -26, 14, 7, -0.5, 0, 7); g.fillStyle = '#12935B'; g.fill(); line(g, 5); }
+    g.restore();
+  }
+}
+
 export function drawCard(g, c, p, t) {
   const f = makeFlower(c.seed), W = 1080, H = 1350, X = 72, w = W - X * 2;
   g.globalAlpha = 1; g.fillStyle = f.bg; g.fillRect(0, 0, W, H);
@@ -156,6 +203,7 @@ export function drawCard(g, c, p, t) {
   g.fillStyle = INK;
   let y = 64;
   if (c.name) { put(g, fit(g, c.name + '：', w, 90, 64), X, y); y += 92; }
+  if (c.wait) { put(g, fit(g, c.wait, w, 640, 150), X, y + 14); return; }   // 收花的人还没点
   const s = clamp(p / 0.45), z = lerp(1.2, 1, 1 - (1 - s) ** 3);
   g.save(); g.globalAlpha = clamp(s * 2.5); g.translate(X, y + 14); g.scale(z, z); put(g, fit(g, c.a, w, 790 - y, 132), 0, 0); g.restore();
   g.textAlign = 'left'; g.font = font(100); g.fillText('2027', X, 1226); g.font = font(56); g.fillText(c.happy, X, 1296);
