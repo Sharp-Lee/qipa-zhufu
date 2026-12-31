@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>奇葩祝福</title>
+<meta name="description" content="前半句像骂人，后半句全是好话。">
+<meta property="og:title" content="奇葩祝福">
+<meta property="og:description" content="前半句像骂人，后半句全是好话。">
+<meta property="og:image" content="https://sharp-lee.github.io/qipa-zhufu/cover.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='%23E6206A' stroke='%231B1410' stroke-width='2'%3E%3Ccircle cx='16' cy='7' r='6'/%3E%3Ccircle cx='25' cy='14' r='6'/%3E%3Ccircle cx='21' cy='25' r='6'/%3E%3Ccircle cx='11' cy='25' r='6'/%3E%3Ccircle cx='7' cy='14' r='6'/%3E%3C/g%3E%3Ccircle cx='16' cy='17' r='7' fill='%23FFD21F' stroke='%231B1410' stroke-width='2'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Hei;font-weight:900;src:url(fonts/hei.woff2) format('woff2')}
+:root{--bg:#C6CABF;--ink:#1B1410;--paper:#fff}
+*{box-sizing:border-box;margin:0}
+html{background:var(--bg);transition:background-color .35s}
+body{font:900 16px/1.3 Hei,"PingFang SC","PingFang TC","Noto Sans CJK SC",sans-serif;color:var(--ink);-webkit-text-size-adjust:100%;
+  min-height:100dvh;display:grid;grid-template-rows:auto 1fr auto;max-width:520px;margin:auto;
+  padding:env(safe-area-inset-top) 16px calc(12px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:12px;height:44px}
+h1{font-size:18px}
+#clock{margin-left:auto;font-size:14px;font-variant-numeric:tabular-nums}
+#lang{width:44px;height:44px;margin-right:-10px;border:0;background:none;font:inherit;color:inherit;cursor:pointer}
+canvas{display:block;justify-self:center;align-self:center;aspect-ratio:4/5;width:min(100%,calc((100dvh - 282px)*.8));min-width:220px;cursor:pointer;touch-action:manipulation}
+#panel{display:grid;gap:8px}
+#who{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;border:0;padding:0}
+button,input,label.chip{font:inherit;color:inherit}
+.chip{position:relative;display:grid;place-items:center;height:44px;border:2px solid var(--ink);border-radius:10px;cursor:pointer;font-size:15px}
+.chip input{position:absolute;opacity:0;inset:0;cursor:pointer}
+.chip:has(:checked){background:var(--ink);color:#fff}
+#name{width:100%;height:44px;padding:0 12px;border:2px solid var(--ink);border-radius:10px;background:var(--paper);font-size:16px}
+#name::placeholder{color:#6A625B;opacity:1}
+.row{display:grid;gap:8px}
+.go{grid-template-columns:1fr 2.4fr}.out{grid-template-columns:1fr 1fr}
+.btn{height:50px;border:2px solid var(--ink);border-radius:12px;background:none;cursor:pointer;touch-action:manipulation}
+.btn.main{background:var(--ink);color:#fff;font-size:19px}
+.btn.paper{background:var(--paper)}
+.btn:active{transform:translateY(2px)}
+.btn:disabled{opacity:.4}
+:is(button,input):focus-visible,.chip:has(:focus-visible),canvas:focus-visible{outline:3px solid #1F5FD0;outline-offset:2px}
+dialog{border:0;padding:0;margin:auto;background:none;color:#fff;width:min(92vw,440px);max-height:96dvh;text-align:center}
+dialog::backdrop{background:rgba(20,14,10,.86)}
+dialog img{display:block;width:min(100%,calc((96dvh - 130px)*.8));margin:0 auto;-webkit-touch-callout:default}
+dialog p{padding:12px 0}
+dialog .row{grid-auto-flow:column;grid-auto-columns:1fr}
+dialog .btn{border-color:#fff;color:#fff;text-decoration:none;display:grid;place-items:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media (min-width:900px){
+  body{max-width:1040px;grid-template-columns:1fr 380px;grid-template-rows:auto 1fr;column-gap:56px}
+  header{grid-column:1/-1}
+  canvas{width:min(100%,calc((100dvh - 84px)*.8))}
+  #panel{align-content:center;gap:14px}
+}
+</style>
+</head>
+<body>
+<header><h1 data-t="title"></h1><span id="clock"></span><button id="lang"></button></header>
+<canvas id="c" width="1080" height="1350" role="img" tabindex="0"></canvas>
+<div id="panel">
+  <fieldset id="who"></fieldset>
+  <input id="name" maxlength="8" autocomplete="off" enterkeyhint="done">
+  <div class="row go"><button class="btn" id="prev" data-t="prev"></button><button class="btn main" id="next" data-t="next"></button></div>
+  <div class="row out"><button class="btn paper" id="copy" data-t="copy"></button><button class="btn paper" id="save" data-t="save"></button></div>
+</div>
+<p class="sr" id="live" aria-live="polite"></p>
+<dialog id="dlg"><img id="shot" alt=""><p data-t="hold"></p><div class="row"><button class="btn" id="share" data-t="share"></button><a class="btn" id="down" data-t="down" download="qipa-zhufu.png"></a><button class="btn" id="close" data-t="close"></button></div></dialog>
+<script type="module">
+import { drawCard, BGS, hash } from './card.js';
+const DATA = {"hans":{"ui":{"title":"奇葩祝福","left":"离 2027 还有","happy":"2027 新年快乐","name":"对方怎么称呼？可以不填","prev":"上一句","next":"换一句","copy":"复制文字","copied":"复制好了，去粘贴","fail":"没复制上，请存图","save":"存成图片","hold":"长按图片，保存或转发","share":"转发","down":"下载","close":"关闭","wait":"（先别拉黑我，往下看）","bye":"2027，新年快乐！","stamp":["是祝福","不是骂你"]},"groups":[{"name":"朋友","lines":[["祝你 2027 颗粒无收。","智齿、结石、青春痘，一颗都不收。"],["祝你 2027 天天倒大霉。","把霉倒掉，倒得干干净净，桶都不留。"],["祝你 2027 人财两空。","烦人的走空，破财的事落空。"],["祝你 2027 穷到吃土。","吃着吃着，挖出一口油田。"],["祝你 2027 无家可归。","房子太多，今晚回哪套，得抽签。"],["祝你 2027 穷得揭不开锅。","锅是纯金的，太沉，一个人抬不动。"],["祝你 2027 天天被人追着跑。","追你的是财神，鞋都跑掉一只。"],["祝你 2027 头发一把一把地……","长。梳子看了都想辞职。"],["祝你 2027 气数已尽。","受气的次数，到今天为止，用完了。"],["祝你 2027 被生活按在地上。","按摩，按完还不收钱。"],["祝你 2027 天天丢人。","把烂人一个个丢掉，丢完神清气爽。"],["祝你 2027 没好果子吃。","好果子吃腻了，改吃海鲜。"],["祝你 2027 手机一响就心慌。","又到账了，今天第八回。"],["祝你 2027 心里没数。","存款位数太多，数到一半忘了。"],["祝你 2027 天天吃闭门羹。","鲍鱼羹，关起门来一个人吃。"],["祝你 2027 债台高筑。","全是别人欠你的，还抢着还。"],["祝你 2027 越混越回去。","体重回到十八岁，发际线也回去了。"],["祝你 2027 山穷水尽。","穷到头了，水逆也到头了。"],["祝你 2027 无药可救。","压根没病，药店看见你就发愁。"],["祝你 2027 出门就摔跤。","被一箱钱绊的，箱子上写着你名字。"],["祝你 2027 好事轮不到你。","不用轮，全是你的。"],["祝你 2027 还是没人要。","不是没人要，是没人要得起。"],["祝你 2027 睡不着。","数钱数到一半，哪舍得睡。"],["祝你 2027 脸都绿了。","一路全是绿灯，照的。"],["祝你 2027 走投无路。","满地都是钱，实在下不去脚。"],["祝你 2027 完蛋。","完整的蛋，每颗都是双黄。"],["祝你 2027 一拍两散。","你和肚子上的肉，从此不再联系。"],["祝你 2027 跟医生没话讲。","体检报告太干净，他只好夸你好看。"],["祝你 2027 吃不了兜着走。","席面太硬，打包盒都不够用。"],["祝你 2027 喝西北风。","在自家海景阳台上喝，配龙虾。"],["愿你的烦恼像健身卡，办完就再也没见过。"],["愿你的霉运|像我说的“马上到”，其实还没起床。"],["愿你的工资像体重，喝口水都涨；愿你的体重像工资，怎么都不动。"],["愿财神对你|像推销员，拉黑了|还换个号打过来。"],["愿你的倒霉事像我的自律，撑不过三天。"],["愿 2027 的好运像楼下的猫，不请自来，还带一窝。"],["愿你的钱包|像春运的车厢，一张都|塞不进去了。"],["愿你睡觉像冬天的熊，醒来还瘦了二十斤。"],["愿 2027 的每个周一，都被查出来是周六假扮的。"],["愿全城的蚊子集体失忆，忘了你的血型。"],["愿你喝奶茶的时候，热量自己去找别人。"],["愿困难见到你，像学生见到班主任，扭头就跑。"],["愿你的存款|像没看的群消息，一晚上就 99+。"]]},{"name":"同事","lines":[["祝你 2027 天天挨批。","请假，秒批；报销，秒批；涨薪，也批。"],["祝你 2027 天天被催。","催你下班，催你休假，催你去领奖金。"],["祝你 2027 天天背锅。","火锅，毛肚管够。"],["祝你 2027 的项目全黄了。","金灿灿的黄，一个项目一块金砖。"],["祝你 2027 开会就被点名。","点名表扬，当场发钱。"],["祝你 2027 天天加、加、加。","加薪、加鸡腿，就是不加班。"],["祝你 2027 跟老板彻底闹翻。","你嫌给得太多，老板非要给。"],["祝你 2027 天天卡。","工资卡、|饭卡、礼品卡，张张刷不完。"],["愿甲方看第一稿|就说“就这版”，第二天也没反悔。"],["愿你的会都像年度计划，说取消就取消。"],["愿你收到的|每个“收到”，都是收到钱。"],["愿你的年假像牙膏，以为没了，一挤还有。"],["愿每天下班前五分钟，全公司准时断网。"],["愿你带薪上厕所，网快，纸厚，没人敲门。"],["愿你的工位风水好：老板路过看不见，奖金路过一定停。"],["愿你的闹钟 |2027 年请长假，你的工资照发。"]]},{"name":"领导","lines":[["祝您 2027 天天被客户堵在门口，人人手里拿着合同。"],["祝公司账上的钱，像您画的饼，又大又圆。"],["祝您画的饼，2027 年张张烤熟，人人有份。"],["愿客户打款像您半夜发消息，说来就来。"],["祝您的发际线跟业绩一样，一路往前。"],["祝您 2027 一开口就涨：涨业绩，涨利润，顺便涨涨我的工资。"],["愿竞争对手|看完您的报表，连夜改行卖红薯，卖得还挺好。"],["祝您 2027 天天睡到自然醒，我们也是。"],["祝您 2027 最大的烦恼，是年终奖准备多了，发不完。"],["愿公司的麻烦像我的零食，到下午三点就没了。"],["祝您 2027 开会只说三个字：“发钱了。”"],["祝您的订单像办公室的绿萝，没人管也疯长。"]]},{"name":"爸妈","lines":[["祝您 2027 体检报告|一个箭头都没有，医生追出来问怎么保养的。"],["愿您种的葱，长得比我高，还比我听话。"],["祝您下棋把把赢，赢到棋友回家偷偷报班。"],["祝您抢鸡蛋|回回排第一，抢回来全是双黄。"],["愿您的膝盖像二十岁，存折像中年发福。"],["愿您刷到的|养生文章都写着：“您这样就很好。”"],["愿您睡得|像我上学那会儿，闹钟响三遍都叫不醒。"],["祝您胃口好，牙口好，看我也越来越顺眼。"],["祝您广场舞跳到领舞，隔壁小区来挖人。"],["愿您记性越来越好，但我小时候闯的祸，可以忘了。"],["祝您 2027 最大的心事，是冰箱太满，肉没处放。"],["愿您发什么朋友圈|都有人点赞，我保证第一个。"],["愿您腰好，腿好，WiFi 信号也好。"],["祝您砍价一开口，老板直接说“送您了”。"]]},{"name":"对象","lines":[["2027 年，我要跟你分。","薯条分你一半，鸡翅分你一半，最后一口奶茶全归你。"],["祝你 2027 遇到更好的人。","就是 2027 版的我，正在升级。"],["2027 年，我不惯着你了。","改成宠着，手续今天办完。"],["祝你 2027 摆脱不掉我。","我查过了，终身保修，概不退换。"],["祝你 2027 天天生气。","福气、财气、好运气，生一屋子。"],["2026 年，我跟你过够了。","该换 2027 年过了，再换 2028，一直换到老。"],["2027 年，你少喜欢我一点。","留点力气花钱。"],["愿你说“随便”的时候，我每次都猜对。"],["愿我们吵架像泡面，最多三分钟，然后一起吃。"],["愿你照镜子的时候，镜子先脸红。"],["愿 2027 的快递都归你拆，钱都归我付。"],["愿你抢被子的力气，全用来抢红包。"],["愿你的奶茶全糖不胖，手凉了，我兜里有空位。"],["愿月老给咱俩|用的不是红线，是钢丝绳。"]]},{"name":"群里","lines":[["祝各位 2027 集体倒大霉。","把霉倒掉，倒完记得把桶也扔了。"],["祝各位 2027 一个都跑不掉。","财神堵在群门口，见者有份。"],["通知：2027 年，本群禁止以下行为。","禁止生病，禁止缺钱，禁止不开心，违者发红包。"],["祝本群 2027 天天有人退。","退税，退烦恼，退掉十斤肉，就是别退群。"],["祝各位 2027 全都胖了。","钱包胖了，存款胖了，人一两没长。"],["祝各位 2027 都没脸见人。","气色太好，怕别人问|用的什么面霜。"],["祝各位 2027 都说不出话。","好事太多，嘴笑得合不上。"],["祝各位 2027 没一个省心的。","心不用省，钱也不用省，放开了花。"],["愿群主手滑，把“收到请回复”|发成红包。"],["愿各位的钱|像群里的养生文章，拦都拦不住。"],["愿潜水的人 2027 全浮上来，个个带着好消息。"],["愿各位抢什么都快：抢红包，抢车票，抢最后一块排骨。"],["愿看完这条的人|霉运清空，没看完的也清空。"]]}]},"hant":{"ui":{"title":"奇葩祝福","left":"離 2027 還有","happy":"2027 新年快樂","name":"對方怎麼稱呼？可以不填","prev":"上一句","next":"換一句","copy":"複製文字","copied":"複製好了，去粘貼","fail":"沒複製上，請存圖","save":"存成圖片","hold":"長按圖片，保存或轉發","share":"轉發","down":"下載","close":"關閉","wait":"（先別拉黑我，往下看）","bye":"2027，新年快樂！","stamp":["是祝福","不是罵你"]},"groups":[{"name":"朋友","lines":[["祝你 2027 顆粒無收。","智齒、結石、青春痘，一顆都不收。"],["祝你 2027 天天倒大霉。","把霉倒掉，倒得乾乾淨淨，桶都不留。"],["祝你 2027 人財兩空。","煩人的走空，破財的事落空。"],["祝你 2027 窮到吃土。","吃著吃著，挖出一口油田。"],["祝你 2027 無家可歸。","房子太多，今晚回哪套，得抽籤。"],["祝你 2027 窮得揭不開鍋。","鍋是純金的，太沉，一個人抬不動。"],["祝你 2027 天天被人追著跑。","追你的是財神，鞋都跑掉一隻。"],["祝你 2027 頭髮一把一把地……","長。梳子看了都想辭職。"],["祝你 2027 氣數已盡。","受氣的次數，到今天為止，用完了。"],["祝你 2027 被生活按在地上。","按摩，按完還不收錢。"],["祝你 2027 天天丟人。","把爛人一個個丟掉，丟完神清氣爽。"],["祝你 2027 沒好果子吃。","好果子吃膩了，改吃海鮮。"],["祝你 2027 手機一響就心慌。","又到帳了，今天第八回。"],["祝你 2027 心裡沒數。","存款位數太多，數到一半忘了。"],["祝你 2027 天天吃閉門羹。","鮑魚羹，關起門來一個人吃。"],["祝你 2027 債台高築。","全是別人欠你的，還搶著還。"],["祝你 2027 越混越回去。","體重回到十八歲，髮際線也回去了。"],["祝你 2027 山窮水盡。","窮到頭了，水逆也到頭了。"],["祝你 2027 無藥可救。","壓根沒病，藥店看見你就發愁。"],["祝你 2027 出門就摔跤。","被一箱錢絆的，箱子上寫著你名字。"],["祝你 2027 好事輪不到你。","不用輪，全是你的。"],["祝你 2027 還是沒人要。","不是沒人要，是沒人要得起。"],["祝你 2027 睡不著。","數錢數到一半，哪捨得睡。"],["祝你 2027 臉都綠了。","一路全是綠燈，照的。"],["祝你 2027 走投無路。","滿地都是錢，實在下不去腳。"],["祝你 2027 完蛋。","完整的蛋，每顆都是雙黃。"],["祝你 2027 一拍兩散。","你和肚子上的肉，從此不再聯繫。"],["祝你 2027 跟醫生沒話講。","體檢報告太乾淨，他只好誇你好看。"],["祝你 2027 吃不了兜著走。","席面太硬，打包盒都不夠用。"],["祝你 2027 喝西北風。","在自家海景陽台上喝，配龍蝦。"],["願你的煩惱像健身卡，辦完就再也沒見過。"],["願你的霉運|像我說的「馬上到」，其實還沒起床。"],["願你的工資像體重，喝口水都漲；願你的體重像工資，怎麼都不動。"],["願財神對你|像推銷員，拉黑了|還換個號打過來。"],["願你的倒霉事像我的自律，撐不過三天。"],["願 2027 的好運像樓下的貓，不請自來，還帶一窩。"],["願你的錢包|像春運的車廂，一張都|塞不進去了。"],["願你睡覺像冬天的熊，醒來還瘦了二十斤。"],["願 2027 的每個週一，都被查出來是週六假扮的。"],["願全城的蚊子集體失憶，忘了你的血型。"],["願你喝奶茶的時候，熱量自己去找別人。"],["願困難見到你，像學生見到班主任，扭頭就跑。"],["願你的存款|像沒看的群消息，一晚上就 99+。"]]},{"name":"同事","lines":[["祝你 2027 天天挨批。","請假，秒批；報銷，秒批；漲薪，也批。"],["祝你 2027 天天被催。","催你下班，催你休假，催你去領獎金。"],["祝你 2027 天天背鍋。","火鍋，毛肚管夠。"],["祝你 2027 的項目全黃了。","金燦燦的黃，一個項目一塊金磚。"],["祝你 2027 開會就被點名。","點名表揚，當場發錢。"],["祝你 2027 天天加、加、加。","加薪、加雞腿，就是不加班。"],["祝你 2027 跟老闆徹底鬧翻。","你嫌給得太多，老闆非要給。"],["祝你 2027 天天卡。","工資卡、|飯卡、禮品卡，張張刷不完。"],["願甲方看第一稿|就說「就這版」，第二天也沒反悔。"],["願你的會都像年度計劃，說取消就取消。"],["願你收到的|每個「收到」，都是收到錢。"],["願你的年假像牙膏，以為沒了，一擠還有。"],["願每天下班前五分鐘，全公司準時斷網。"],["願你帶薪上廁所，網快，紙厚，沒人敲門。"],["願你的工位風水好：老闆路過看不見，獎金路過一定停。"],["願你的鬧鐘 |2027 年請長假，你的工資照發。"]]},{"name":"領導","lines":[["祝您 2027 天天被客戶堵在門口，人人手裡拿著合同。"],["祝公司帳上的錢，像您畫的餅，又大又圓。"],["祝您畫的餅，2027 年張張烤熟，人人有份。"],["願客戶打款像您半夜發消息，說來就來。"],["祝您的髮際線跟業績一樣，一路往前。"],["祝您 2027 一開口就漲：漲業績，漲利潤，順便漲漲我的工資。"],["願競爭對手|看完您的報表，連夜改行賣紅薯，賣得還挺好。"],["祝您 2027 天天睡到自然醒，我們也是。"],["祝您 2027 最大的煩惱，是年終獎準備多了，發不完。"],["願公司的麻煩像我的零食，到下午三點就沒了。"],["祝您 2027 開會只說三個字：「發錢了。」"],["祝您的訂單像辦公室的綠蘿，沒人管也瘋長。"]]},{"name":"爸媽","lines":[["祝您 2027 體檢報告|一個箭頭都沒有，醫生追出來問怎麼保養的。"],["願您種的蔥，長得比我高，還比我聽話。"],["祝您下棋把把贏，贏到棋友回家偷偷報班。"],["祝您搶雞蛋|回回排第一，搶回來全是雙黃。"],["願您的膝蓋像二十歲，存摺像中年發福。"],["願您刷到的|養生文章都寫著：「您這樣就很好。」"],["願您睡得|像我上學那會兒，鬧鐘響三遍都叫不醒。"],["祝您胃口好，牙口好，看我也越來越順眼。"],["祝您廣場舞跳到領舞，隔壁小區來挖人。"],["願您記性越來越好，但我小時候闖的禍，可以忘了。"],["祝您 2027 最大的心事，是冰箱太滿，肉沒處放。"],["願您發什麼朋友圈|都有人點讚，我保證第一個。"],["願您腰好，腿好，WiFi 信號也好。"],["祝您砍價一開口，老闆直接說「送您了」。"]]},{"name":"對象","lines":[["2027 年，我要跟你分。","薯條分你一半，雞翅分你一半，最後一口奶茶全歸你。"],["祝你 2027 遇到更好的人。","就是 2027 版的我，正在升級。"],["2027 年，我不慣著你了。","改成寵著，手續今天辦完。"],["祝你 2027 擺脫不掉我。","我查過了，終身保修，概不退換。"],["祝你 2027 天天生氣。","福氣、財氣、好運氣，生一屋子。"],["2026 年，我跟你過夠了。","該換 2027 年過了，再換 2028，一直換到老。"],["2027 年，你少喜歡我一點。","留點力氣花錢。"],["願你說「隨便」的時候，我每次都猜對。"],["願我們吵架像泡麵，最多三分鐘，然後一起吃。"],["願你照鏡子的時候，鏡子先臉紅。"],["願 2027 的快遞都歸你拆，錢都歸我付。"],["願你搶被子的力氣，全用來搶紅包。"],["願你的奶茶全糖不胖，手涼了，我兜裡有空位。"],["願月老給咱倆|用的不是紅線，是鋼絲繩。"]]},{"name":"群裡","lines":[["祝各位 2027 集體倒大霉。","把霉倒掉，倒完記得把桶也扔了。"],["祝各位 2027 一個都跑不掉。","財神堵在群門口，見者有份。"],["通知：2027 年，本群禁止以下行為。","禁止生病，禁止缺錢，禁止不開心，違者發紅包。"],["祝本群 2027 天天有人退。","退稅，退煩惱，退掉十斤肉，就是別退群。"],["祝各位 2027 全都胖了。","錢包胖了，存款胖了，人一兩沒長。"],["祝各位 2027 都沒臉見人。","氣色太好，怕別人問|用的什麼面霜。"],["祝各位 2027 都說不出話。","好事太多，嘴笑得合不上。"],["祝各位 2027 沒一個省心的。","心不用省，錢也不用省，放開了花。"],["願群主手滑，把「收到請回復」|發成紅包。"],["願各位的錢|像群裡的養生文章，攔都攔不住。"],["願潛水的人 2027 全浮上來，個個帶著好消息。"],["願各位搶什麼都快：搶紅包，搶車票，搶最後一塊排骨。"],["願看完這條的人|霉運清空，沒看完的也清空。"]]}]}};
+const $ = (id) => document.getElementById(id);
+const ctx = $('c').getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+
+let lang = /hant|tw|hk|mo/i.test(navigator.language) ? 'hant' : 'hans';
+let who = 0;
+let hist = [];          // 看过的：[组, 句]
+let at = -1;
+let bags = [];          // 每组洗好的牌，发完再洗，不重复
+let bloom = 0, holdUntil = 0, startAt = 0;
+
+const T = () => DATA[lang].ui;
+const line = () => DATA[lang].groups[hist[at][0]].lines[hist[at][1]];
+const plain = () => line().join(' ').replaceAll('|', '');
+const card = () => { const l = line(); return { a: l[0], b: l[1], name: $('name').value.trim(), happy: T().happy, stamp: T().stamp, seed: hash(hist[at].join('-') + '葩') }; };
+
+function deal(g) {
+  if (!bags[g]?.length) {
+    const last = hist.filter((h) => h[0] === g).at(-1)?.[1];
+    const b = DATA.hans.groups[g].lines.map((_, i) => i);
+    for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; }
+    if (b.at(-1) === last) b.reverse();
+    bags[g] = b;
+  }
+  return [g, bags[g].pop()];
+}
+function show(quick) {
+  const now = performance.now();
+  bloom = quick ? 1 : 0;
+  holdUntil = quick ? 0 : now + (line()[1] ? 1500 : 120);
+  startAt = now;
+  $('prev').disabled = at <= 0;
+  const said = plain();
+  $('c').setAttribute('aria-label', said);
+  $('live').textContent = said;
+  document.documentElement.style.setProperty('--bg', bloom ? BGS[card().seed % BGS.length] : '#C6CABF');
+  $('copy').textContent = T().copy;
+}
+function next() { hist = hist.slice(0, at + 1); hist.push(deal(who)); at++; show(); }
+function prev() { if (at > 0) { at--; who = hist[at][0]; $('who').querySelectorAll('input')[who].checked = true; show(true); } }
+
+function say() {
+  const { a, b, name } = card();
+  const head = name ? name + '，' : '';
+  return (b ? `${head}${a}\n\n${T().wait}\n\n${b}\n${T().bye}` : `${head}${a}\n${T().bye}`).replaceAll('|', '');
+}
+async function copy() {
+  const text = say();
+  let ok = true;
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = Object.assign(document.createElement('textarea'), { value: text });
+    t.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+    ok = document.execCommand('copy'); t.remove();
+  }
+  $('copy').textContent = ok ? T().copied : T().fail;
+  setTimeout(() => { $('copy').textContent = T().copy; }, 1800);
+}
+let file = null;
+function save() {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350;
+  drawCard(c.getContext('2d'), card(), 1, 0);
+  const url = c.toDataURL('image/png');
+  $('shot').src = url; $('shot').alt = plain(); $('down').href = url;
+  const bin = Uint8Array.from(atob(url.split(',')[1]), (x) => x.charCodeAt(0));
+  file = new File([bin], 'qipa-zhufu.png', { type: 'image/png' });
+  $('share').hidden = !navigator.canShare?.({ files: [file] });
+  $('dlg').showModal();
+}
+
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l === 'hant' ? 'zh-Hant' : 'zh-Hans';
+  document.title = T().title;
+  document.querySelectorAll('[data-t]').forEach((e) => { e.textContent = T()[e.dataset.t]; });
+  $('lang').textContent = l === 'hant' ? '简' : '繁';
+  $('lang').setAttribute('aria-label', l === 'hant' ? '切换到简体' : '切換到繁體');
+  $('name').placeholder = T().name; $('name').setAttribute('aria-label', T().name);
+  $('who').innerHTML = DATA[l].groups.map((g, i) => `<label class="chip"><input type="radio" name="who" value="${i}"${i === who ? ' checked' : ''}>${g.name}</label>`).join('');
+}
+const NY = Date.parse('2027-01-01T00:00:00+08:00');
+function tick() {
+  const s = Math.floor((NY - Date.now()) / 1000);
+  const f = (n) => String(n).padStart(2, '0');
+  $('clock').textContent = s > 0 ? `${T().left} ${f(Math.floor(s / 3600))}:${f(Math.floor(s / 60) % 60)}:${f(s % 60)}` : T().happy;
+}
+function frame(now) {
+  if (at >= 0) {
+    if (bloom < 1 && now >= holdUntil) {
+      if (document.documentElement.style.getPropertyValue('--bg') === '#C6CABF') document.documentElement.style.setProperty('--bg', BGS[card().seed % BGS.length]);
+      bloom = calm.matches ? 1 : Math.min(1, (now - holdUntil) / 620);
+    }
+    drawCard(ctx, card(), bloom, calm.matches ? 0 : now / 1000);
+  }
+  requestAnimationFrame(frame);
+}
+$('who').addEventListener('change', (e) => { who = +e.target.value; next(); });
+$('next').onclick = next; $('prev').onclick = prev; $('copy').onclick = copy; $('save').onclick = save;
+const tap = () => { if (bloom === 0) holdUntil = performance.now(); else if (bloom === 1) next(); };
+$('c').onclick = tap;
+$('c').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } };
+$('name').onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); };
+$('lang').onclick = () => { setLang(lang === 'hant' ? 'hans' : 'hant'); tick(); if (at >= 0) $('live').textContent = plain(); };
+$('close').onclick = () => $('dlg').close();
+$('dlg').onclick = (e) => { if (e.target === $('dlg')) $('dlg').close(); };
+$('share').onclick = () => navigator.share({ files: [file] }).catch((e) => { if (e.name !== 'AbortError') throw e; });
+
+setLang(lang); tick(); setInterval(tick, 1000);
+await document.fonts.load('900 40px Hei', '祝');
+next();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
