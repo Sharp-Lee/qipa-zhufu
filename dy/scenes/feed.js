@@ -1,1 +1,1 @@
-import{a}from"../chunks/chunk-P77AXNPO.js";import"../chunks/chunk-55DUWGSX.js";export{a as createScene};
+import{a}from"../chunks/chunk-PIRS3JSG.js";import"../chunks/chunk-WM6RZAMQ.js";export{a as createScene};

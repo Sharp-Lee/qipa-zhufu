@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>一花一愿：挑配乐</title>
+<style>
+:root{--ink:#2b2118;--dim:#6b5c4b;--line:#d9cbb3;--red:#b3271e}
+*{box-sizing:border-box;margin:0}
+body{font:17px/1.5 "Songti SC","Songti TC","Noto Serif CJK SC",serif;color:var(--ink);background:#f1e8d8;-webkit-text-size-adjust:100%;padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));max-width:620px;margin:auto}
+h1{font-size:26px;line-height:1.3}
+header p{color:var(--dim);margin:6px 0 14px;text-wrap:pretty}
+ol{list-style:none;padding:0}
+button{position:relative;display:grid;grid-template-columns:76px 1fr auto;gap:14px;align-items:center;width:100%;padding:12px 0;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation}
+.pic{position:relative;width:76px;height:76px;border-radius:6px;background:#c9b894 center 62%/cover}
+.pic::after{content:"";position:absolute;inset:0;margin:auto;width:34px;height:34px;border-radius:50%;background:rgba(255,250,240,.92) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M13 10v14l12-7z' fill='%232b2118'/%3E%3C/svg%3E")}
+.on .pic::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M11 10h4v14h-4zm8 0h4v14h-4z' fill='%23b3271e'/%3E%3C/svg%3E")}
+b{display:block;font-size:20px;line-height:1.35}
+b i{font-style:normal;color:var(--red);margin-right:8px;font-variant-numeric:tabular-nums}
+small{display:block;font-size:15px;color:var(--dim);text-wrap:pretty;word-break:keep-all}
+time{font-size:15px;color:var(--dim);font-variant-numeric:tabular-nums;align-self:start;padding-top:4px}
+.bar{position:absolute;left:0;bottom:-1px;height:3px;width:100%;background:var(--red);transform:scaleX(0);transform-origin:left}
+:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+</style>
+</head>
+<body>
+<header><h1>挑配乐</h1><p>点一首就放，再点一下停，放完自己接下一首。哪几首留、哪几首不要，把号码告诉我就行。</p></header>
+<ol id="list"></ol>
+<script type="module">
+// TUNES 来自 小站素材.mjs 的配乐表，打包时填进来；音频用小站版里的那一份
+const TUNES = [{"name":"钢琴弦乐","days":["元旦","情人","爸妈","生日","新婚","添丁","远行","老师","康复"],"src":"assets/yue1/1.mp3"},{"name":"钢琴弦乐二","days":["元旦","情人","爸妈","生日","新婚","添丁","金榜","远行","老师","高升","康复"],"src":"assets/yue2/2.mp3"},{"name":"钢琴古筝","days":["元旦","除夕","春节","元宵","端午","中秋","重阳","新婚","老师"],"src":"assets/yue3/3.mp3"},{"name":"中阮喜气","days":["元旦","除夕","春节","元宵","端午","乔迁","开业","金榜","高升"],"src":"assets/yue4/4.mp3"},{"name":"中阮安静","days":["元宵","端午","中秋","重阳","冬至","乔迁","朋友"],"src":"assets/yue5/5.mp3"},{"name":"古琴箫","days":["元宵","端午","中秋","重阳","冬至","老师"],"src":"assets/yue6/6.mp3"},{"name":"钢琴大提琴","days":["爸妈","中秋","新婚","远行","朋友","老师"],"src":"assets/yue7/7.mp3"},{"name":"竖琴弦乐","days":["情人","爸妈","中秋","冬至","晚安"],"src":"assets/yue8/8.mp3"},{"name":"尼龙吉他","days":["情人","生日","远行","朋友","康复","早安"],"src":"assets/yue9/9.mp3"},{"name":"马林巴","days":["生日","新婚","添丁","乔迁","开业","金榜","高升","早安"],"src":"assets/yue10/10.mp3"},{"name":"电钢琴","days":["情人","冬至","康复","晚安"],"src":"assets/yue11/11.mp3"},{"name":"手碟","days":["远行","朋友","康复","早安","晚安"],"src":"assets/yue12/12.mp3"}];
+const ABOUT = {
+  钢琴弦乐: ['s34', '钢琴＋弦乐', '现在用的这首，你认可过'],
+  钢琴弦乐二: ['s23', '钢琴＋弦乐（二）', '和第一首最像，更舒展一点'],
+  钢琴古筝: ['s9', '钢琴＋古筝', '清雅，过节用得最多'],
+  中阮喜气: ['s45', '中阮＋弦乐，喜气', '弹得密一点，亮一点'],
+  中阮安静: ['s22', '中阮＋弦乐，安静', '慢，留白多，像在喝茶'],
+  古琴箫: ['s37', '古琴＋箫', '最古风，很静'],
+  钢琴大提琴: ['s1', '钢琴＋大提琴', '慢，深情，像在叮嘱'],
+  竖琴弦乐: ['s5', '竖琴＋弦乐', '温柔，略庄重'],
+  尼龙吉他: ['k7', '尼龙吉他', '午后晒太阳的感觉'],
+  马林巴: ['s39', '马林巴木琴', '最轻快'],
+  电钢琴: ['s16', '电钢琴', '最静，像摇篮曲'],
+  手碟: ['s33', '手碟（空灵鼓）', '空灵，放松'],
+};
+const audio = new Audio(), rows = [];
+let at = -1;
+const mark = () => rows.forEach((r, i) => { const on = i === at && !audio.paused; r.classList.toggle('on', on); r.setAttribute('aria-pressed', on); });
+const go = (i) => {
+  if (i === at) { if (audio.paused) audio.play(); else audio.pause(); return; }
+  if (at >= 0) rows[at].querySelector('.bar').style.transform = '';
+  at = i; audio.src = `../dy/${TUNES[i].src}`; audio.play();
+};
+for (const [i, { name, src, days }] of TUNES.entries()) {
+  const [pic, title, feel] = ABOUT[name], b = Object.assign(document.createElement('button'), { type: 'button' }), secs = document.createElement('time');
+  const box = document.createElement('span'), tall = document.createElement('span'), bar = document.createElement('span'), head = document.createElement('b'), no = document.createElement('i');
+  tall.className = 'pic'; tall.style.backgroundImage = `url(../xhs/art/${pic}.webp)`; bar.className = 'bar'; no.textContent = i + 1; head.append(no, title);
+  box.append(head, ...[feel, `配：${days.join('、')}`].map((textContent) => Object.assign(document.createElement('small'), { textContent })));
+  b.append(tall, box, secs, bar); b.onclick = () => go(i);
+  const li = document.createElement('li'); li.append(b); document.getElementById('list').append(li); rows.push(b);
+}
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+audio.ontimeupdate = () => { if (!audio.duration) return; rows[at].querySelector('.bar').style.transform = `scaleX(${audio.currentTime / audio.duration})`; rows[at].querySelector('time').textContent = `${clock(audio.currentTime)} / ${clock(audio.duration)}`; };
+audio.onplay = audio.onpause = mark;
+audio.onended = () => { if (at + 1 < TUNES.length) go(at + 1); else mark(); };
+audio.onerror = () => { rows[at].querySelector('time').textContent = '没下载到，再点一下'; at = -1; mark(); };
+</script>
+</body>
+</html>
